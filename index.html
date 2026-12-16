@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pasta D'Anna · Navidad venezolana en Madrid · Pedidos</title>
@@ -1252,7 +1252,7 @@ const CONFIG = {
       id: "hallaca", nombre: "Hallacas Venezolanas", imagen: "img/hallacas.webp", cinta: "🏆 5º Lugar Madrid 2022<br>✅ Mismo precio que en 2025",
       descripcion: "Envueltas en hoja de plátano, con el mejor relleno tradicional.",
       ingredientes: ["Ternera","Cerdo","Pollo","Puerro","Ají dulce","Cebolla verde","Aceituna","Alcaparra","Cebolla","Pimiento","Almendra","Bacon"],
-      variantes: [ { id:"hallaca-ud", nombre:"Hallaca", detalle:"Por unidad", precio: 9.50, disponible:true } ]
+      variantes: [ { id:"hallaca-ud", nombre:"Hallaca", detalle:"Por unidad", precio: 9.50, disponible:false } ]
     },
     {
       id: "pan", nombre: "Pan de jamón venezolano", imagen: "img/pan-de-jamon.webp",
@@ -1300,7 +1300,9 @@ CONFIG.productos.forEach(p => p.variantes.forEach(v => VARIANTES[v.id] = {...v, 
 
 let carrito = {};
 try { carrito = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch(e){ carrito = {}; }
-Object.keys(carrito).forEach(k => { if(!VARIANTES[k]) delete carrito[k]; });
+Object.keys(carrito).forEach(k => { if(!VARIANTES[k] || !VARIANTES[k].disponible) delete carrito[k]; });
+guardarCarritoDepurado();
+function guardarCarritoDepurado(){ try { localStorage.setItem(CLAVE, JSON.stringify(carrito)); } catch(e){} }
 const seleccion = {}; Object.keys(VARIANTES).forEach(id => seleccion[id]=0);
 const saboresElegidos = {ponche:"ponche-trad-1l"};
 function guardar(){ try{ localStorage.setItem(CLAVE, JSON.stringify(carrito)); }catch(e){} }
@@ -1365,7 +1367,7 @@ function pintarProductos(){
 
 function fijarCantidad(id, n){
   n = Math.max(0, Math.min(999, parseInt(n)||0));
-  if(n>0) carrito[id]=n; else delete carrito[id];
+  if(n>0 && VARIANTES[id]?.disponible) carrito[id]=n; else delete carrito[id];
   guardar(); pintarProductos(); actualizar();
 }
 
@@ -1373,7 +1375,7 @@ const esDomicilio = () => false;
 const descripcion = v => `${v.producto}${v.producto.includes(v.nombre)?"":" "+v.nombre} (${v.detalle})`;
 
 function calcular(){
-  const ls = Object.entries(carrito).map(([id,c]) => ({id, c, v:VARIANTES[id], importe:VARIANTES[id].precio*c}));
+  const ls = Object.entries(carrito).filter(([id,c]) => VARIANTES[id]?.disponible && Number.isInteger(c) && c>0).map(([id,c]) => ({id, c, v:VARIANTES[id], importe:VARIANTES[id].precio*c}));
   const subtotal = ls.reduce((a,l)=>a+l.importe,0);
   return {ls, subtotal, domicilio: esDomicilio(), total: subtotal, unidades: ls.reduce((a,l)=>a+l.c,0)};
 }
@@ -1401,7 +1403,7 @@ function actualizar(){
 
 /* ---------- Eventos ---------- */
 document.addEventListener("click", e => {
-  const selector=e.target.closest("[data-seleccion]"); if(selector){const id=selector.closest(".cantidad-seleccion").dataset.id; seleccion[id]=Math.max(0,Math.min(99,(seleccion[id]||0)+(selector.dataset.seleccion==="+"?1:-1))); pintarProductos(); return;} const agregar=e.target.closest("[data-agregar]"); if(agregar){const id=agregar.dataset.agregar,cantidad=seleccion[id]||0;if(cantidad>0){carrito[id]=(carrito[id]||0)+cantidad;seleccion[id]=0;guardar();pintarProductos();actualizar();}return;}
+  const selector=e.target.closest("[data-seleccion]"); if(selector){const id=selector.closest(".cantidad-seleccion").dataset.id; seleccion[id]=Math.max(0,Math.min(99,(seleccion[id]||0)+(selector.dataset.seleccion==="+"?1:-1))); pintarProductos(); return;} const agregar=e.target.closest("[data-agregar]"); if(agregar){const id=agregar.dataset.agregar,cantidad=seleccion[id]||0;if(cantidad>0 && VARIANTES[id]?.disponible){carrito[id]=(carrito[id]||0)+cantidad;seleccion[id]=0;guardar();pintarProductos();actualizar();}return;}
   const q = e.target.closest("[data-quitar]");
   if(q) fijarCantidad(q.dataset.quitar, 0);
   const z = e.target.closest("[data-zoom]");
